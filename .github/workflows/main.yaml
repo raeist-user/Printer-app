@@ -1,4 +1,4 @@
-name: Build PrintPocket APK
+name: Build Android APK
 
 on:
   push:
@@ -9,47 +9,224 @@ permissions:
   contents: read
 
 jobs:
-  android:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HTML_FILE: Mobile_printer_app_prototype.html
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: 17
 
-      - name: Install Capacitor and pdf.js
+      - name: Write the Android app and icon
         run: |
-          rm -rf app && mkdir -p app/www && cd app
-          npm init -y
-          npm install @capacitor/core@7 @capacitor/android@7 pdfjs-dist@3.11.174
-          npm install -D @capacitor/cli@7
+          mkdir -p app/java app/assets app/res/drawable app/res/mipmap-anydpi app/res/mipmap-anydpi-v26
+          cat > app/AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.printpocket">
+            <application android:label="Print Pocket" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          XML
+          cat > app/java/MainActivity.java <<'JAVA'
+          package com.example.printpocket;
+          
+          import android.app.Activity;
+          import android.content.ClipData;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.print.PrintAttributes;
+          import android.print.PrintManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          
+          public class MainActivity extends Activity {
+              private WebView web;
+              private WebView printView;
+              private ValueCallback<Uri[]> chooser;
+          
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  getWindow().setStatusBarColor(0xFF0B529C);
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.addJavascriptInterface(new Bridge(), "AndroidPrint");
+                  web.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                          if (chooser != null) chooser.onReceiveValue(null);
+                          chooser = cb;
+                          StringBuilder a = new StringBuilder();
+                          for (String s : p.getAcceptTypes()) a.append(s).append(',');
+                          String accept = a.toString();
+                          Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                          i.addCategory(Intent.CATEGORY_OPENABLE);
+                          i.setType("*/*");
+                          String[] types = accept.contains("image")
+                              ? (accept.contains("pdf") ? new String[]{"image/*", "application/pdf", "text/plain"} : new String[]{"image/*"})
+                              : new String[]{"application/pdf", "text/plain"};
+                          i.putExtra(Intent.EXTRA_MIME_TYPES, types);
+                          i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                          startActivityForResult(i, 1);
+                          return true;
+                      }
+                  });
+                  setContentView(web);
+                  web.loadUrl("file:///android_asset/index.html");
+              }
+          
+              @Override
+              protected void onActivityResult(int request, int result, Intent data) {
+                  if (request != 1 || chooser == null) return;
+                  Uri[] uris = null;
+                  if (result == RESULT_OK && data != null) {
+                      ClipData c = data.getClipData();
+                      if (c != null) {
+                          uris = new Uri[c.getItemCount()];
+                          for (int n = 0; n < uris.length; n++) uris[n] = c.getItemAt(n).getUri();
+                      } else if (data.getData() != null) {
+                          uris = new Uri[]{data.getData()};
+                      }
+                  }
+                  chooser.onReceiveValue(uris);
+                  chooser = null;
+              }
+          
+              @Override
+              public void onBackPressed() {
+                  web.evaluateJavascript("(function(){var b=document.querySelector('[data-a=close]')||document.querySelector('[data-a=back]');if(b){b.click();return true}return false})()",
+                      new ValueCallback<String>() {
+                          public void onReceiveValue(String handled) {
+                              if (!"true".equals(handled)) finish();
+                          }
+                      });
+              }
+          
+              private class Bridge {
+                  @JavascriptInterface
+                  public void print(final String html, final String paper, final String duplex) {
+                      runOnUiThread(new Runnable() {
+                          public void run() {
+                              printView = new WebView(MainActivity.this);
+                              printView.setWebViewClient(new WebViewClient() {
+                                  @Override
+                                  public void onPageFinished(WebView v, String url) {
+                                      PrintAttributes.MediaSize size = PrintAttributes.MediaSize.ISO_A4;
+                                      if (paper.equals("Letter")) size = PrintAttributes.MediaSize.NA_LETTER;
+                                      if (paper.startsWith("58")) size = new PrintAttributes.MediaSize("roll58", "58 mm roll", 2283, 3937);
+                                      int mode = PrintAttributes.DUPLEX_MODE_NONE;
+                                      if (duplex.equals("long")) mode = PrintAttributes.DUPLEX_MODE_LONG_EDGE;
+                                      if (duplex.equals("short")) mode = PrintAttributes.DUPLEX_MODE_SHORT_EDGE;
+                                      PrintAttributes attrs = new PrintAttributes.Builder().setMediaSize(size).setDuplexMode(mode).build();
+                                      PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
+                                      pm.print("Print Pocket", v.createPrintDocumentAdapter("Print Pocket"), attrs);
+                                  }
+                              });
+                              printView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+                          }
+                      });
+                  }
+              }
+          }
+          JAVA
+          cat > app/res/drawable/pp_background.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#0B529C" android:pathData="M0,0h108v108h-108z"/>
+          </vector>
+          XML
+          cat > app/res/drawable/pp_foreground.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <group android:pivotX="54" android:pivotY="56" android:scaleX="1.22" android:scaleY="1.22" android:translateY="-2">
+              <path android:fillColor="#FFFFFF" android:pathData="M40,30h28v16h-28z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M34,48h40c4,0 6,2 6,6v16h-10v-8h-32v8h-10v-16c0,-4 2,-6 6,-6z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M41,65h26v17h-26z"/>
+              <path android:fillColor="#0B529C" android:pathData="M46,70h16v2.5h-16z"/>
+              <path android:fillColor="#0B529C" android:pathData="M46,75h11v2.5h-11z"/>
+              <path android:fillColor="#0B529C" android:pathData="M71,53h4v4h-4z"/>
+            </group>
+          </vector>
+          XML
+          cat > app/res/mipmap-anydpi/ic_launcher.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#0B529C" android:pathData="M0,0h108v108h-108z"/>
+            <group android:pivotX="54" android:pivotY="56" android:scaleX="1.22" android:scaleY="1.22" android:translateY="-2">
+              <path android:fillColor="#FFFFFF" android:pathData="M40,30h28v16h-28z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M34,48h40c4,0 6,2 6,6v16h-10v-8h-32v8h-10v-16c0,-4 2,-6 6,-6z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M41,65h26v17h-26z"/>
+              <path android:fillColor="#0B529C" android:pathData="M46,70h16v2.5h-16z"/>
+              <path android:fillColor="#0B529C" android:pathData="M46,75h11v2.5h-11z"/>
+              <path android:fillColor="#0B529C" android:pathData="M71,53h4v4h-4z"/>
+            </group>
+          </vector>
+          XML
+          cat > app/res/mipmap-anydpi/ic_launcher_round.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#0B529C" android:pathData="M0,0h108v108h-108z"/>
+            <group android:pivotX="54" android:pivotY="56" android:scaleX="1.22" android:scaleY="1.22" android:translateY="-2">
+              <path android:fillColor="#FFFFFF" android:pathData="M40,30h28v16h-28z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M34,48h40c4,0 6,2 6,6v16h-10v-8h-32v8h-10v-16c0,-4 2,-6 6,-6z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M41,65h26v17h-26z"/>
+              <path android:fillColor="#0B529C" android:pathData="M46,70h16v2.5h-16z"/>
+              <path android:fillColor="#0B529C" android:pathData="M46,75h11v2.5h-11z"/>
+              <path android:fillColor="#0B529C" android:pathData="M71,53h4v4h-4z"/>
+            </group>
+          </vector>
+          XML
+          cat > app/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@drawable/pp_background"/>
+            <foreground android:drawable="@drawable/pp_foreground"/>
+          </adaptive-icon>
+          XML
+          cat > app/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'XML'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@drawable/pp_background"/>
+            <foreground android:drawable="@drawable/pp_foreground"/>
+          </adaptive-icon>
+          XML
 
-      - name: Prepare web files
+      - name: Bundle the screens and PDF reader
         run: |
-          cp printer-app-prototype.html app/www/index.html
-          cp app/node_modules/pdfjs-dist/build/pdf.min.js app/www/
-          cp app/node_modules/pdfjs-dist/build/pdf.worker.min.js app/www/
-          # Use the bundled pdf.js so PDFs work offline
-          sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/##g' app/www/index.html
+          cp "$HTML_FILE" app/assets/index.html
+          for f in pdf.min.js pdf.worker.min.js; do
+            curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/$f" -o "app/assets/$f"
+            sed -i "s|https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/$f|$f|" app/assets/index.html
+          done
 
-      - name: Create Android project
-        working-directory: app
+      - name: Build and sign the APK
         run: |
-          npx cap init PrintPocket com.example.printpocket --web-dir www
-          npx cap add android
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p out/classes
+          "$BT/aapt2" compile --dir app/res -o out/res.zip
+          "$BT/aapt2" link -o out/base.apk -I "$JAR" --manifest app/AndroidManifest.xml -A app/assets \
+            --min-sdk-version 24 --target-sdk-version 34 \
+            --version-code "$GITHUB_RUN_NUMBER" --version-name "1.$GITHUB_RUN_NUMBER" out/res.zip
+          javac -source 8 -target 8 -classpath "$JAR" -d out/classes app/java/MainActivity.java
+          "$BT/d8" --min-api 24 --lib "$JAR" --output out $(find out/classes -name '*.class')
+          (cd out && zip -q base.apk classes.dex)
+          "$BT/zipalign" -f 4 out/base.apk out/aligned.apk
+          keytool -genkeypair -keystore out/debug.jks -storepass android -keypass android \
+            -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Print Pocket Debug"
+          "$BT/apksigner" sign --ks out/debug.jks --ks-pass pass:android --out out/PrintPocket.apk out/aligned.apk
 
-      - name: Build debug APK
-        working-directory: app/android
-        run: ./gradlew assembleDebug --no-daemon
-
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: printpocket-apk
-          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: PrintPocket-apk
+          path: out/PrintPocket.apk
           if-no-files-found: error
