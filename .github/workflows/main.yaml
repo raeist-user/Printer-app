@@ -833,7 +833,7 @@ jobs:
               private fun Header() {
                   Column(Modifier.fillMaxWidth().background(Blue).padding(8.dp)) {
                       if (!preview) Row(verticalAlignment = Alignment.CenterVertically) {
-                          Text(if (history) "History" else "Print Pocket", Modifier.weight(1f).padding(8.dp), Color.White, 21.sp, fontWeight = FontWeight.SemiBold)
+                          Text(if (history) "History" else "Print Pocket", Modifier.weight(1f).padding(8.dp), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                           Glyph(R.drawable.ic_info, modifier = Modifier.clickable { toast("Prints over Wi-Fi, Bluetooth or USB") }.padding(10.dp))
                       }
                       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -883,7 +883,7 @@ jobs:
               @Composable
               private fun Segments(title: String, names: List<String>, selected: Int, action: (Int) -> Unit) {
                   Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                      Text(title, Modifier.width(48.dp), Mute, 13.sp)
+                      Text(title, Modifier.width(48.dp), color = Mute, fontSize = 13.sp)
                       Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF181818)).padding(3.dp)) {
                           names.forEachIndexed { i, name ->
                               Label(name, 13, if (i == selected) Color.White else Color(0xFF999999), Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
