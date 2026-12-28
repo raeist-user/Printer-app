@@ -102,6 +102,26 @@ jobs:
             <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,3a9,9 0,1 0,0.1 0z M12,11v6 M12,7.5h0.1"/>
           </vector>
           EOT
+          cat > app/src/main/res/drawable/ic_wifi.xml <<'EOT'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M3,9a13,13 0 0 1 18,0 M6,13a9,9 0 0 1 12,0 M9.5,16.5a4,4 0 0 1 5,0 M12,20h0.1"/>
+          </vector>
+          EOT
+          cat > app/src/main/res/drawable/ic_bt.xml <<'EOT'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7,7l10,10 -5,4V3l5,4L7,17"/>
+          </vector>
+          EOT
+          cat > app/src/main/res/drawable/ic_usb.xml <<'EOT'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,3v17 M9,6l3,-3 3,3 M12,16l-5,-3V9 M12,13l5,-3V7 M12,20h0.1"/>
+          </vector>
+          EOT
+          cat > app/src/main/res/drawable/ic_refresh.xml <<'EOT'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20,11a8,8 0 1 0 -2,6 M20,5v6h-6"/>
+          </vector>
+          EOT
           cat > app/src/main/res/drawable/ic_back.xml <<'EOT'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
             <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20,12H4 M10,6l-6,6 6,6"/>
@@ -394,23 +414,18 @@ jobs:
               void choose(String kind, String address, String name, String path) {
                   getPreferences(MODE_PRIVATE).edit().putString("kind", kind).putString("address", address)
                       .putString("name", name).putString("path", path).apply();
+              closePrinters();
                   if (kind.equals("escpos") || kind.equals("btpos") || kind.equals("usbpos")) opt[0] = 2;
                   else if (opt[0] == 2) opt[0] = 0;
                   show();
               }
           
-              void list(String title, List<String> names, List<Runnable> actions) {
-                  new AlertDialog.Builder(this).setTitle(title)
-                      .setItems(names.toArray(new String[0]), (d, i) -> actions.get(i).run()).show();
-              }
-          
-              void printers() {
-                  list("Printer", Arrays.asList("Search Wi-Fi", "Enter IP address", "Bluetooth (paired)", "USB cable"),
-                      Arrays.<Runnable>asList(this::wifi, this::manual, this::bluetooth, this::usb));
-              }
+              // drawn by the printers screen in Main.kt
+              abstract void printers();
+              abstract void list(String title, List<String> names, List<Runnable> actions);
+              abstract void closePrinters();
           
               void wifi() {
-                  toast("Searching for 5 seconds\u2026");
                   final NsdManager nsd = (NsdManager) getSystemService(NSD_SERVICE);
                   final ArrayList<String> names = new ArrayList<>();
                   final ArrayList<Runnable> actions = new ArrayList<>();
@@ -437,7 +452,7 @@ jobs:
               void resolve(NsdManager nsd, List<NsdServiceInfo> found, int i, List<String> names, List<Runnable> actions) {
                   if (i >= found.size()) {
                       if (isFinishing()) return;
-                      if (names.isEmpty()) toast("No printers found. Try Enter IP address."); else list("Found", names, actions);
+                      list("Found", names, actions);
                       return;
                   }
                   nsd.resolveService(found.get(i), new NsdManager.ResolveListener() {
@@ -457,26 +472,14 @@ jobs:
                   });
               }
           
-              void manual() {
-                  EditText ip = new EditText(this);
-                  ip.setHint("192.168.1.50");
-                  new AlertDialog.Builder(this).setTitle("Printer IP address").setView(ip).setPositiveButton("Next", (d, w) -> {
-                      String h = ip.getText().toString().trim();
-                      if (h.isEmpty()) return;
-                      list("Printer type", Arrays.asList("IPP / AirPrint", "PCL laser (port 9100)", "ESC/POS receipt (port 9100)"),
-                          Arrays.<Runnable>asList(() -> choose("ipp", h + " 631", h, "ipp/print"),
-                              () -> choose("pcl", h + " 9100", h, ""), () -> choose("escpos", h + " 9100", h, "")));
-                  }).show();
-              }
-          
               void bluetooth() {
                   if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != 0) {
                       requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, 3);
-                      toast("Allow access, then choose Bluetooth again");
+                      toast("Allow access, then tap refresh");
                       return;
                   }
                   BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                  if (adapter == null || !adapter.isEnabled()) { toast("Turn Bluetooth on first"); return; }
+                  if (adapter == null || !adapter.isEnabled()) { toast("Turn Bluetooth on first"); list("Bluetooth", new ArrayList<>(), new ArrayList<>()); return; }
                   ArrayList<String> names = new ArrayList<>();
                   ArrayList<Runnable> actions = new ArrayList<>();
                   for (BluetoothDevice d : adapter.getBondedDevices()) {
@@ -484,7 +487,7 @@ jobs:
                       names.add(name);
                       actions.add(() -> choose("btpos", d.getAddress(), name, ""));
                   }
-                  if (names.isEmpty()) toast("Pair the printer in phone settings first"); else list("Bluetooth (ESC/POS)", names, actions);
+                  list("Bluetooth", names, actions);
               }
           
               void usb() {
@@ -501,7 +504,7 @@ jobs:
                               Arrays.<Runnable>asList(() -> choose("usbpcl", d.getDeviceName(), name, ""), () -> choose("usbpos", d.getDeviceName(), name, "")));
                       });
                   }
-                  if (names.isEmpty()) toast("No USB device. Connect with an OTG cable."); else list("USB", names, actions);
+                  list("USB", names, actions);
               }
           
               void print() {
@@ -782,6 +785,7 @@ jobs:
           import androidx.compose.foundation.layout.*
           import androidx.compose.foundation.shape.CircleShape
           import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.text.BasicTextField
           import androidx.compose.material3.Icon
           import androidx.compose.material3.Text
           import androidx.compose.runtime.*
@@ -790,6 +794,8 @@ jobs:
           import androidx.compose.ui.draw.clip
           import androidx.compose.ui.graphics.Color
           import androidx.compose.ui.graphics.asImageBitmap
+          import androidx.compose.ui.graphics.SolidColor
+          import androidx.compose.ui.text.TextStyle
           import androidx.compose.ui.res.painterResource
           import androidx.compose.ui.text.font.FontWeight
           import androidx.compose.ui.text.style.TextAlign
@@ -805,6 +811,35 @@ jobs:
               private var tick by mutableIntStateOf(0)
           
               override fun show() { tick++ }
+
+              private var printersOpen = false
+              private var tab = 0
+              private var searching = false
+              private var ip by mutableStateOf("")
+              private val found = Array(3) { emptyList<Pair<String, Runnable>>() }
+          
+              override fun printers() { printersOpen = true; scan() }
+          
+              override fun closePrinters() { printersOpen = false }
+          
+              override fun list(title: String, names: List<String>, actions: List<Runnable>) {
+                  val i = when (title) { "Found" -> 0; "Bluetooth" -> 1; "USB" -> 2; else -> tab }
+                  if (title == "Found") searching = false
+                  found[i] = names.zip(actions)
+                  show()
+              }
+          
+              private fun scan() {
+                  if (tab == 0) {
+                      if (!searching) { searching = true; wifi() }
+                      show()
+                  } else if (tab == 1) bluetooth() else usb()
+                  show()
+              }
+          
+              override fun onBackPressed() {
+                  if (printersOpen) { printersOpen = false; show() } else super.onBackPressed()
+              }
           
               override fun onCreate(state: Bundle?) {
                   super.onCreate(state)
@@ -813,9 +848,11 @@ jobs:
                       val strip = rememberScrollState()
                       key(tick) {
                           Column(Modifier.fillMaxSize().background(Color(0xFF1E1E1E))) {
+                      if (printersOpen) Printers() else {
                               Header()
                               if (loading) Label("Working…", modifier = Modifier.padding(12.dp))
                               if (preview) Preview(strip) else Home()
+                      }
                           }
                       }
                   }
@@ -857,10 +894,70 @@ jobs:
                               .clip(RoundedCornerShape(12.dp)).background(Light).clickable { preview = true; show() }.padding(14.dp))
                       }
                   }
+                  BottomNav()
+              }
+          
+              @Composable
+              private fun BottomNav() {
                   Row(Modifier.fillMaxWidth().background(Color(0xFF424242))) {
-                      Stack(R.drawable.ic_photo, "Print", if (history) Mute else Accent) { history = false; show() }
-                      Stack(R.drawable.ic_printer, "Printers", Mute) { printers() }
-                      Stack(R.drawable.ic_doc, "History", if (history) Accent else Mute) { history = true; show() }
+                      Stack(R.drawable.ic_photo, "Print", if (printersOpen || history) Mute else Accent) { printersOpen = false; history = false; show() }
+                      Stack(R.drawable.ic_printer, "Printers", if (printersOpen) Accent else Mute) { printers() }
+                      Stack(R.drawable.ic_doc, "History", if (!printersOpen && history) Accent else Mute) { printersOpen = false; history = true; show() }
+                  }
+              }
+          
+              @Composable
+              private fun ColumnScope.Printers() {
+                  val tabs = listOf("Wi-Fi" to R.drawable.ic_wifi, "Bluetooth" to R.drawable.ic_bt, "USB" to R.drawable.ic_usb)
+                  Column(Modifier.fillMaxWidth().background(Blue).padding(horizontal = 8.dp)) {
+                      Row(verticalAlignment = Alignment.CenterVertically) {
+                          Glyph(R.drawable.ic_back, modifier = Modifier.clickable { printersOpen = false; show() }.padding(10.dp))
+                          Label(tabs[tab].first + " printers", 18, modifier = Modifier.padding(8.dp), bold = true)
+                          Spacer(Modifier.weight(1f))
+                          Glyph(R.drawable.ic_refresh, modifier = Modifier.clickable { scan() }.padding(10.dp))
+                      }
+                      Row {
+                          tabs.forEachIndexed { i, t ->
+                              Column(Modifier.weight(1f).clickable { tab = i; scan() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                  Glyph(t.second, if (i == tab) Color.White else Color(0x99FFFFFF), 26, Modifier.padding(8.dp))
+                                  Box(Modifier.fillMaxWidth().height(2.dp).background(if (i == tab) Color.White else Color.Transparent))
+                              }
+                          }
+                      }
+                  }
+                  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                      found[tab].forEach { (name, action) -> PrinterRow(name) { action.run() } }
+                      if (found[tab].isEmpty()) Label(
+                          if (tab == 0 && searching) "Searching…"
+                          else "No printers found\n" + listOf("Check that the printer is on and on the same Wi-Fi.",
+                              "Pair the printer in phone settings, then tap refresh.",
+                              "Connect the printer with a USB OTG cable, then tap refresh.")[tab],
+                          color = Mute, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 60.dp))
+                      if (tab == 0) ManualEntry()
+                  }
+                  BottomNav()
+              }
+          
+              @Composable
+              private fun PrinterRow(name: String, action: () -> Unit) {
+                  Row(Modifier.fillMaxWidth().clickable(onClick = action).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                      Box(Modifier.size(44.dp), Alignment.Center) { Glyph(R.drawable.ic_printer, size = 28) }
+                      Label(name, 16, modifier = Modifier.padding(start = 14.dp))
+                  }
+              }
+          
+              @Composable
+              private fun ManualEntry() {
+                  Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                      Label("Or add by IP address", 13, Mute)
+                      BasicTextField(ip, { ip = it.trim() }, singleLine = true,
+                          textStyle = TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = SolidColor(Color.White),
+                          modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(Color(0xFF2A2A2A)).padding(12.dp))
+                      if (ip.isNotEmpty()) {
+                          PrinterRow("IPP / AirPrint") { choose("ipp", "$ip 631", ip, "ipp/print") }
+                          PrinterRow("PCL laser (port 9100)") { choose("pcl", "$ip 9100", ip, "") }
+                          PrinterRow("ESC/POS receipt (port 9100)") { choose("escpos", "$ip 9100", ip, "") }
+                      }
                   }
               }
           
@@ -920,8 +1017,12 @@ jobs:
                               pages.forEachIndexed { i, p ->
                                   Sheet(listOf(p), width, height, (if (p.on) "✓  " else "") + "${i + 1} / ${pages.size}", { full(p) }) { p.on = !p.on; show() }
                               }
-                              Box(Modifier.size(width * 0.66f, height).border(2.dp, Color(0xFF666666))
-                                  .clickable { pick(true, arrayOf("image/*", "application/pdf", "text/plain")) }, Alignment.Center) { Label("+\nAdd page", 18, Mute) }
+                              Column {
+                                Box(Modifier.size(width * 0.66f, height).border(2.dp, Color(0xFF666666))
+                                      .clickable { pick(true, arrayOf("image/*", "application/pdf", "text/plain")) }, Alignment.Center) { Label("+\nAdd page", 18, Mute) }
+                                // invisible copy of the page badge, so both boxes line up
+                                Label(" ", color = Color.Transparent, modifier = Modifier.padding(top = 8.dp).padding(18.dp, 7.dp))
+                            }
                           }
                       }
                   }
