@@ -23,7 +23,8 @@ jobs:
           mkdir -p app/java app/res/drawable app/res/mipmap-anydpi app/res/mipmap-anydpi-v26
           cat > app/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.printpocket">
-            <application android:label="Print Pocket" android:largeHeap="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@android:style/Theme.Material.NoActionBar">
+            <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.BLUETOOTH"/><uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+            <application android:usesCleartextTraffic="true" android:label="Print Pocket" android:largeHeap="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@android:style/Theme.Material.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                 <intent-filter>
                   <action android:name="android.intent.action.MAIN"/>
@@ -38,14 +39,15 @@ jobs:
           
           import android.app.*;
           import android.content.*;
+          import android.bluetooth.*;
+          import android.hardware.usb.*;
+          import android.net.nsd.*;
+          import java.net.*;
           import android.graphics.*;
-          import android.graphics.pdf.PdfDocument;
           import android.graphics.pdf.PdfRenderer;
           import android.media.ExifInterface;
           import android.net.Uri;
           import android.os.*;
-          import android.print.*;
-          import android.print.pdf.PrintedPdfDocument;
           import android.text.Layout;
           import android.text.StaticLayout;
           import android.text.TextPaint;
@@ -55,15 +57,15 @@ jobs:
           import java.util.*;
           
           public class MainActivity extends Activity {
-              static final int BLUE = 0xFF0B529C, DARK = 0xFF1E1E1E, PANEL = 0xFF2A2A2A, MAX = 20, WIDTH = 1000;
+              static final int BLUE = 0xFF0B529C, DARK = 0xFF1E1E1E, PANEL = 0xFF2A2A2A, MAX = 20, WIDTH = 1240;
               static class Page { Bitmap bmp; boolean on; Page(Bitmap b) { bmp = b; } }
           
               final ArrayList<Page> pages = new ArrayList<>();
-              final String[] titles = {"Paper", "Layout", "Per sheet", "Copies", "Sides", "Pages"};
+              final String[] titles = {"Paper", "Layout", "Per sheet", "Copies", "Sides", "Pages", "Colour"};
               final String[][] choices = {
                   {"A4", "Letter", "58 mm roll"}, {"Fit whole page", "Crop to fit"}, {"1", "2", "4"},
-                  {"1", "2", "3", "5"}, {"One side", "Both, long edge", "Both, short edge"}, {"All", "Odd", "Even"}};
-              final int[] opt = new int[6];
+                  {"1", "2", "3", "5"}, {"One side", "Both, long edge", "Both, short edge"}, {"All", "Odd", "Even"}, {"Colour", "Grayscale"}};
+              final int[] opt = new int[7];
               boolean preview, printouts, loading;
           
               @Override
@@ -109,6 +111,7 @@ jobs:
                   head.addView(text("Print Pocket", 20), new LinearLayout.LayoutParams(0, -2, 1));
                   if (preview) head.addView(button("Print", this::print));
                   root.addView(head);
+                  root.addView(button("Printer: " + (pref("name").isEmpty() ? "not selected" : pref("name")), this::printers));
                   if (loading) root.addView(text("Loading\u2026", 16));
                   if (preview) showPreview(root); else showHome(root);
                   setContentView(root);
@@ -349,7 +352,7 @@ jobs:
                   paint.setTextSize(24);
                   StaticLayout layout = StaticLayout.Builder.obtain(s, 0, s.length(), paint, WIDTH - 120)
                       .setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
-                  int height = 1414, space = height - 120, line = 0;
+                  int height = 1754, space = height - 120, line = 0;
                   while (line < layout.getLineCount() && out.size() < room) {
                       int top = layout.getLineTop(line), end = line;
                       while (end < layout.getLineCount() && layout.getLineBottom(end) - top <= space) end++;
@@ -366,59 +369,237 @@ jobs:
                   }
               }
           
-              void print() {
-                  final List<List<Page>> sheets = sheets();
-                  if (sheets.isEmpty()) { toast("No pages chosen"); return; }
-                  final ArrayList<List<Page>> job = new ArrayList<>();
-                  int copies = Integer.parseInt(choices[3][opt[3]]);
-                  for (int n = 0; n < copies; n++) {
-                      job.addAll(sheets);
-                      if (opt[4] != 0 && sheets.size() % 2 == 1 && n < copies - 1) job.add(new ArrayList<Page>());
-                  }
-                  PrintAttributes.MediaSize size = opt[0] == 0 ? PrintAttributes.MediaSize.ISO_A4
-                      : opt[0] == 1 ? PrintAttributes.MediaSize.NA_LETTER
-                      : new PrintAttributes.MediaSize("roll58", "58 mm roll", 2283, 3937);
-                  int duplex = opt[4] == 0 ? PrintAttributes.DUPLEX_MODE_NONE
-                      : opt[4] == 1 ? PrintAttributes.DUPLEX_MODE_LONG_EDGE : PrintAttributes.DUPLEX_MODE_SHORT_EDGE;
-                  PrintAttributes attrs = new PrintAttributes.Builder().setMediaSize(size).setDuplexMode(duplex).build();
-                  ((PrintManager) getSystemService(PRINT_SERVICE)).print("Print Pocket", new Adapter(job), attrs);
-                  String line = new Date().toString().substring(4, 16) + "  " + sheets.size() + " sheet(s) x " + copies;
-                  String old = getPreferences(MODE_PRIVATE).getString("history", "");
-                  String all = line + "\n" + old;
-                  getPreferences(MODE_PRIVATE).edit().putString("history", all.substring(0, Math.min(all.length(), 600))).apply();
+              String pref(String key) { return getPreferences(MODE_PRIVATE).getString(key, ""); }
+          
+              void choose(String kind, String address, String name, String path) {
+                  getPreferences(MODE_PRIVATE).edit().putString("kind", kind).putString("address", address)
+                      .putString("name", name).putString("path", path).apply();
+                  if (kind.equals("escpos") || kind.equals("btpos") || kind.equals("usbpos")) opt[0] = 2;
+                  else if (opt[0] == 2) opt[0] = 0;
+                  show();
               }
           
-              class Adapter extends PrintDocumentAdapter {
-                  final List<List<Page>> job;
-                  PrintAttributes attributes;
-                  Adapter(List<List<Page>> j) { job = j; }
+              void list(String title, List<String> names, List<Runnable> actions) {
+                  new AlertDialog.Builder(this).setTitle(title)
+                      .setItems(names.toArray(new String[0]), (d, i) -> actions.get(i).run()).show();
+              }
           
-                  @Override
-                  public void onLayout(PrintAttributes before, PrintAttributes now, CancellationSignal cancel, LayoutResultCallback callback, Bundle extras) {
-                      if (cancel.isCanceled()) { callback.onLayoutCancelled(); return; }
-                      attributes = now;
-                      callback.onLayoutFinished(new PrintDocumentInfo.Builder("print-pocket.pdf").setPageCount(job.size()).build(), true);
+              void printers() {
+                  list("Printer", Arrays.asList("Search Wi-Fi", "Enter IP address", "Bluetooth (paired)", "USB cable"),
+                      Arrays.<Runnable>asList(this::wifi, this::manual, this::bluetooth, this::usb));
+              }
+          
+              void wifi() {
+                  toast("Searching for 5 seconds\u2026");
+                  final NsdManager nsd = (NsdManager) getSystemService(NSD_SERVICE);
+                  final ArrayList<String> names = new ArrayList<>();
+                  final ArrayList<Runnable> actions = new ArrayList<>();
+                  final ArrayList<NsdManager.DiscoveryListener> listeners = new ArrayList<>();
+                  final ArrayList<NsdServiceInfo> found = new ArrayList<>();
+                  for (String type : new String[]{"_ipp._tcp", "_pdl-datastream._tcp"}) {
+                      NsdManager.DiscoveryListener l = new NsdManager.DiscoveryListener() {
+                          public void onServiceFound(NsdServiceInfo s) { runOnUiThread(() -> found.add(s)); }
+                          public void onServiceLost(NsdServiceInfo s) {}
+                          public void onDiscoveryStarted(String t) {}
+                          public void onDiscoveryStopped(String t) {}
+                          public void onStartDiscoveryFailed(String t, int e) {}
+                          public void onStopDiscoveryFailed(String t, int e) {}
+                      };
+                      listeners.add(l);
+                      nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l);
                   }
+                  new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                      for (NsdManager.DiscoveryListener l : listeners) try { nsd.stopServiceDiscovery(l); } catch (IllegalArgumentException e) {}
+                      resolve(nsd, found, 0, names, actions);
+                  }, 5000);
+              }
           
-                  @Override
-                  public void onWrite(PageRange[] ranges, ParcelFileDescriptor target, CancellationSignal cancel, WriteResultCallback callback) {
-                      PrintedPdfDocument doc = new PrintedPdfDocument(MainActivity.this, attributes);
-                      try (FileOutputStream out = new FileOutputStream(target.getFileDescriptor())) {
-                          for (int i = 0; i < job.size(); i++) {
-                              if (cancel.isCanceled()) { callback.onWriteCancelled(); return; }
-                              PdfDocument.Page page = doc.startPage(i);
-                              Rect area = page.getInfo().getContentRect();
-                              Canvas c = page.getCanvas();
-                              c.translate(area.left, area.top);
-                              draw(c, job.get(i), area.width(), area.height());
-                              doc.finishPage(page);
+              void resolve(NsdManager nsd, List<NsdServiceInfo> found, int i, List<String> names, List<Runnable> actions) {
+                  if (i >= found.size()) {
+                      if (isFinishing()) return;
+                      if (names.isEmpty()) toast("No printers found. Try Enter IP address."); else list("Found", names, actions);
+                      return;
+                  }
+                  nsd.resolveService(found.get(i), new NsdManager.ResolveListener() {
+                      public void onResolveFailed(NsdServiceInfo s, int e) { runOnUiThread(() -> resolve(nsd, found, i + 1, names, actions)); }
+                      public void onServiceResolved(NsdServiceInfo s) {
+                          runOnUiThread(() -> {
+                              boolean ipp = s.getServiceType().contains("_ipp");
+                              byte[] rp = s.getAttributes().get("rp");
+                              String path = rp == null ? "ipp/print" : new String(rp);
+                              String address = s.getHost().getHostAddress() + " " + s.getPort();
+                              String name = s.getServiceName() + (ipp ? " (IPP)" : " (PCL)");
+                              names.add(name);
+                              actions.add(() -> choose(ipp ? "ipp" : "pcl", address, name, path));
+                              resolve(nsd, found, i + 1, names, actions);
+                          });
+                      }
+                  });
+              }
+          
+              void manual() {
+                  EditText ip = new EditText(this);
+                  ip.setHint("192.168.1.50");
+                  new AlertDialog.Builder(this).setTitle("Printer IP address").setView(ip).setPositiveButton("Next", (d, w) -> {
+                      String h = ip.getText().toString().trim();
+                      if (h.isEmpty()) return;
+                      list("Printer type", Arrays.asList("IPP / AirPrint", "PCL laser (port 9100)", "ESC/POS receipt (port 9100)"),
+                          Arrays.<Runnable>asList(() -> choose("ipp", h + " 631", h, "ipp/print"),
+                              () -> choose("pcl", h + " 9100", h, ""), () -> choose("escpos", h + " 9100", h, "")));
+                  }).show();
+              }
+          
+              void bluetooth() {
+                  if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != 0) {
+                      requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, 3);
+                      toast("Allow access, then choose Bluetooth again");
+                      return;
+                  }
+                  BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                  if (adapter == null || !adapter.isEnabled()) { toast("Turn Bluetooth on first"); return; }
+                  ArrayList<String> names = new ArrayList<>();
+                  ArrayList<Runnable> actions = new ArrayList<>();
+                  for (BluetoothDevice d : adapter.getBondedDevices()) {
+                      String name = String.valueOf(d.getName());
+                      names.add(name);
+                      actions.add(() -> choose("btpos", d.getAddress(), name, ""));
+                  }
+                  if (names.isEmpty()) toast("Pair the printer in phone settings first"); else list("Bluetooth (ESC/POS)", names, actions);
+              }
+          
+              void usb() {
+                  UsbManager manager = (UsbManager) getSystemService(USB_SERVICE);
+                  ArrayList<String> names = new ArrayList<>();
+                  ArrayList<Runnable> actions = new ArrayList<>();
+                  for (UsbDevice d : manager.getDeviceList().values()) {
+                      String name = String.valueOf(d.getProductName());
+                      names.add(name);
+                      actions.add(() -> {
+                          if (!manager.hasPermission(d)) manager.requestPermission(d, PendingIntent.getBroadcast(this, 0,
+                              new Intent("com.example.printpocket.USB").setPackage(getPackageName()), PendingIntent.FLAG_MUTABLE));
+                          list("Printer type", Arrays.asList("PCL laser", "ESC/POS receipt"),
+                              Arrays.<Runnable>asList(() -> choose("usbpcl", d.getDeviceName(), name, ""), () -> choose("usbpos", d.getDeviceName(), name, "")));
+                      });
+                  }
+                  if (names.isEmpty()) toast("No USB device. Connect with an OTG cable."); else list("USB", names, actions);
+              }
+          
+              void print() {
+                  final List<List<Page>> sheets = sheets();
+                  final String kind = pref("kind");
+                  if (kind.isEmpty()) { printers(); return; }
+                  if (sheets.isEmpty()) { toast("No pages chosen"); return; }
+                  if (loading) return;
+                  final ArrayList<List<Page>> job = new ArrayList<>();
+                  final int copies = Integer.parseInt(choices[3][opt[3]]);
+                  final boolean receipt = kind.endsWith("pos"), letter = opt[0] == 1, gray = opt[6] == 1;
+                  final int sides = receipt ? 0 : opt[4];
+                  for (int n = 0; n < copies; n++) {
+                      for (List<Page> s : sheets) job.add(new ArrayList<>(s));
+                      if (sides != 0 && sheets.size() % 2 == 1) job.add(new ArrayList<Page>());
+                  }
+                  loading = true;
+                  show();
+                  new Thread(() -> {
+                      String message = "Sent to printer";
+                      File file = new File(getCacheDir(), "job.bin");
+                      try {
+                          if (kind.equals("ipp")) {
+                              write(file, job, "pwg", sides, letter, gray);
+                              int status = ipp(file, "image/pwg-raster", sides, letter);
+                              if (status == 0x040a) {
+                                  for (List<Page> s : job) {
+                                      if (s.isEmpty()) continue;
+                                      write(file, Collections.singletonList(s), "jpg", 0, letter, gray);
+                                      status = ipp(file, "image/jpeg", 0, letter);
+                                      if (status >= 0x100) break;
+                                  }
+                              }
+                              if (status >= 0x100) throw new IOException("Printer refused the job, code " + Integer.toHexString(status));
+                          } else {
+                              write(file, job, receipt ? "pos" : "pcl", sides, letter, gray);
+                              deliver(kind, file);
                           }
-                          doc.writeTo(out);
-                          callback.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});
-                      } catch (IOException e) {
-                          callback.onWriteFailed(e.getMessage());
-                      } finally {
-                          doc.close();
+                      } catch (Exception | OutOfMemoryError e) {
+                          message = "Print failed: " + e.getMessage();
+                      }
+                      final String result = message;
+                      runOnUiThread(() -> {
+                          loading = false;
+                          String all = result + ": " + sheets.size() + " sheet(s) x " + copies + "\n" + pref("history");
+                          getPreferences(MODE_PRIVATE).edit().putString("history", all.substring(0, Math.min(all.length(), 600))).apply();
+                          toast(result);
+                          show();
+                      });
+                  }).start();
+              }
+          
+              int ipp(File file, String format, int sides, boolean letter) throws IOException {
+                  String[] a = pref("address").split(" ");
+                  return Printer.ipp(a[0], Integer.parseInt(a[1]), pref("path"), format, sides, letter, file);
+              }
+          
+              void write(File file, List<List<Page>> job, String language, int sides, boolean letter, boolean gray) throws IOException {
+                  int w = language.equals("pos") ? 384 : letter ? 2550 : 2480;
+                  int h = language.equals("pos") ? 662 : letter ? 3300 : 3508;
+                  try (DataOutputStream o = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(file)))) {
+                      if (language.equals("pwg")) o.writeBytes("RaS2");
+                      if (language.equals("pcl")) Printer.pclStart(o, letter, sides);
+                      for (List<Page> group : job) {
+                          Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                          Canvas c = new Canvas(b);
+                          c.drawColor(Color.WHITE);
+                          draw(c, group, w, h);
+                          if (language.equals("pwg")) Printer.pwgPage(o, b, gray, sides, job.size(), letter);
+                          else if (language.equals("pcl")) Printer.pclPage(o, b);
+                          else if (language.equals("pos")) Printer.escpos(o, b);
+                          else b.compress(Bitmap.CompressFormat.JPEG, 92, o);
+                          b.recycle();
+                      }
+                      if (language.equals("pcl")) Printer.esc(o, "E");
+                  }
+              }
+          
+              void deliver(String kind, File file) throws Exception {
+                  try (InputStream in = new FileInputStream(file)) {
+                      byte[] buf = new byte[4096];
+                      int n;
+                      if (kind.startsWith("usb")) {
+                          UsbManager manager = (UsbManager) getSystemService(USB_SERVICE);
+                          UsbDevice d = manager.getDeviceList().get(pref("address"));
+                          if (d == null || !manager.hasPermission(d)) throw new IOException("Select the USB printer again and allow access");
+                          for (int i = 0; i < d.getInterfaceCount(); i++) {
+                              UsbInterface face = d.getInterface(i);
+                              for (int e = 0; e < face.getEndpointCount(); e++) {
+                                  UsbEndpoint end = face.getEndpoint(e);
+                                  if (end.getType() != UsbConstants.USB_ENDPOINT_XFER_BULK || end.getDirection() != UsbConstants.USB_DIR_OUT) continue;
+                                  UsbDeviceConnection link = manager.openDevice(d);
+                                  try {
+                                      link.claimInterface(face, true);
+                                      while ((n = in.read(buf)) > 0)
+                                          if (link.bulkTransfer(end, buf, n, 10000) != n) throw new IOException("USB transfer stopped");
+                                  } finally { link.close(); }
+                                  return;
+                              }
+                          }
+                          throw new IOException("This USB device is not a printer");
+                      } else if (kind.startsWith("bt")) {
+                          try (BluetoothSocket s = BluetoothAdapter.getDefaultAdapter().getRemoteDevice(pref("address"))
+                                  .createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))) {
+                              s.connect();
+                              OutputStream o = s.getOutputStream();
+                              while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                              o.flush();
+                              Thread.sleep(2000);
+                          }
+                      } else {
+                          String[] a = pref("address").split(" ");
+                          try (Socket s = new Socket()) {
+                              s.connect(new InetSocketAddress(a[0], Integer.parseInt(a[1])), 8000);
+                              OutputStream o = s.getOutputStream();
+                              while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                              o.flush();
+                          }
                       }
                   }
               }
@@ -426,6 +607,147 @@ jobs:
               @Override
               public void onBackPressed() {
                   if (preview) { preview = false; show(); } else super.onBackPressed();
+              }
+          }
+          JAVA
+          cat > app/java/Printer.java <<'JAVA'
+          package com.example.printpocket;
+          
+          import android.graphics.Bitmap;
+          import java.io.*;
+          import java.net.*;
+          import java.util.List;
+          
+          /** Turns rendered pages into printer languages and sends them. */
+          class Printer {
+              static void esc(OutputStream o, String s) throws IOException { o.write(27); o.write(s.getBytes("US-ASCII")); }
+          
+              /** 1 bit per pixel, black = 1, Floyd-Steinberg dithering. */
+              static byte[][] mono(Bitmap b) {
+                  int w = b.getWidth(), h = b.getHeight();
+                  byte[][] out = new byte[h][(w + 7) / 8];
+                  int[] px = new int[w];
+                  float[] now = new float[w + 2], next = new float[w + 2];
+                  for (int y = 0; y < h; y++) {
+                      b.getPixels(px, 0, w, 0, y, w, 1);
+                      for (int x = 0; x < w; x++) {
+                          int c = px[x];
+                          float v = 0.3f * ((c >> 16) & 255) + 0.59f * ((c >> 8) & 255) + 0.11f * (c & 255) + now[x + 1];
+                          float err = v - (v < 128 ? 0 : 255);
+                          if (v < 128) out[y][x / 8] |= (byte) (0x80 >> (x % 8));
+                          now[x + 2] += err * 7 / 16;
+                          next[x] += err * 3 / 16;
+                          next[x + 1] += err * 5 / 16;
+                          next[x + 2] += err / 16;
+                      }
+                      float[] t = now; now = next; next = t;
+                      java.util.Arrays.fill(next, 0);
+                  }
+                  return out;
+              }
+          
+              static void escpos(OutputStream o, Bitmap b) throws IOException {
+                  byte[][] rows = mono(b);
+                  int bytes = rows[0].length;
+                  esc(o, "@");
+                  for (int y = 0; y < rows.length; y += 128) {
+                      int n = Math.min(128, rows.length - y);
+                      o.write(new byte[]{29, 'v', '0', 0, (byte) bytes, (byte) (bytes >> 8), (byte) n, 0});
+                      for (int i = 0; i < n; i++) o.write(rows[y + i]);
+                  }
+                  o.write(new byte[]{10, 10, 10});
+              }
+          
+              static void pclStart(OutputStream o, boolean letter, int sides) throws IOException {
+                  esc(o, "E");
+                  esc(o, "&l" + (letter ? 2 : 26) + "A");
+                  esc(o, "&l0O");
+                  esc(o, "&l" + sides + "S");
+                  esc(o, "&l0E");
+                  esc(o, "*t300R");
+              }
+          
+              static void pclPage(OutputStream o, Bitmap page) throws IOException {
+                  Bitmap inner = Bitmap.createScaledBitmap(page, page.getWidth() - 150, page.getHeight() - 150, true);
+                  esc(o, "*p0x0Y");
+                  esc(o, "*r1A");
+                  for (byte[] row : mono(inner)) {
+                      esc(o, "*b" + row.length + "W");
+                      o.write(row);
+                  }
+                  esc(o, "*rC");
+                  o.write(12);
+                  inner.recycle();
+              }
+          
+              static void pwgPage(DataOutputStream o, Bitmap b, boolean gray, int sides, int total, boolean letter) throws IOException {
+                  int w = b.getWidth(), h = b.getHeight(), size = gray ? 1 : 3;
+                  byte[] head = new byte[1796];
+                  System.arraycopy("PwgRaster".getBytes("US-ASCII"), 0, head, 0, 9);
+                  java.nio.ByteBuffer n = java.nio.ByteBuffer.wrap(head);
+                  n.putInt(272, sides == 0 ? 0 : 1);
+                  n.putInt(276, 300).putInt(280, 300);
+                  n.putInt(352, letter ? 612 : 595).putInt(356, letter ? 792 : 842);
+                  n.putInt(368, sides == 2 ? 1 : 0);
+                  n.putInt(372, w).putInt(376, h);
+                  n.putInt(384, 8).putInt(388, 8 * size).putInt(392, w * size);
+                  n.putInt(400, gray ? 18 : 19).putInt(420, size);
+                  n.putInt(452, total).putInt(456, 1).putInt(460, 1);
+                  o.write(head);
+                  int[] px = new int[w];
+                  for (int y = 0; y < h; y++) {
+                      b.getPixels(px, 0, w, 0, y, w, 1);
+                      o.write(0);
+                      for (int x = 0; x < w; ) {
+                          int run = 1;
+                          while (x + run < w && run < 128 && px[x + run] == px[x]) run++;
+                          o.write(run - 1);
+                          int c = px[x], r = (c >> 16) & 255, g = (c >> 8) & 255, bl = c & 255;
+                          if (gray) o.write((r * 30 + g * 59 + bl * 11) / 100);
+                          else { o.write(r); o.write(g); o.write(bl); }
+                          x += run;
+                      }
+                  }
+              }
+          
+              static void attr(DataOutputStream d, int tag, String name, String value) throws IOException {
+                  d.write(tag);
+                  d.writeUTF(name);
+                  d.writeUTF(value);
+              }
+          
+              /** IPP Print-Job. Returns the IPP status code. */
+              static int ipp(String host, int port, String path, String format, int sides, boolean letter, File data) throws IOException {
+                  String where = (host.contains(":") ? "[" + host + "]" : host) + ":" + port + "/" + path;
+                  HttpURLConnection c = (HttpURLConnection) new URL("http://" + where).openConnection();
+                  c.setConnectTimeout(8000);
+                  c.setReadTimeout(60000);
+                  c.setDoOutput(true);
+                  c.setRequestProperty("Content-Type", "application/ipp");
+                  c.setChunkedStreamingMode(16384);
+                  try (DataOutputStream d = new DataOutputStream(c.getOutputStream()); InputStream in = new FileInputStream(data)) {
+                      d.writeShort(0x0200);
+                      d.writeShort(0x0002);
+                      d.writeInt(1);
+                      d.write(1);
+                      attr(d, 0x47, "attributes-charset", "utf-8");
+                      attr(d, 0x48, "attributes-natural-language", "en");
+                      attr(d, 0x45, "printer-uri", "ipp://" + where);
+                      attr(d, 0x42, "requesting-user-name", "PrintPocket");
+                      attr(d, 0x42, "job-name", "Print Pocket");
+                      attr(d, 0x49, "document-format", format);
+                      d.write(2);
+                      attr(d, 0x44, "sides", sides == 0 ? "one-sided" : sides == 1 ? "two-sided-long-edge" : "two-sided-short-edge");
+                      attr(d, 0x44, "media", letter ? "na_letter_8.5x11in" : "iso_a4_210x297mm");
+                      d.write(3);
+                      byte[] buf = new byte[16384];
+                      for (int n; (n = in.read(buf)) > 0; ) d.write(buf, 0, n);
+                  }
+                  if (c.getResponseCode() != 200) throw new IOException("Printer answered HTTP " + c.getResponseCode());
+                  try (DataInputStream r = new DataInputStream(c.getInputStream())) {
+                      r.readShort();
+                      return r.readUnsignedShort();
+                  }
               }
           }
           JAVA
@@ -494,7 +816,7 @@ jobs:
           "$BT/aapt2" link -o out/base.apk -I "$JAR" --manifest app/AndroidManifest.xml \
             --min-sdk-version 24 --target-sdk-version 34 \
             --version-code "$GITHUB_RUN_NUMBER" --version-name "1.$GITHUB_RUN_NUMBER" out/res.zip
-          javac -source 8 -target 8 -classpath "$JAR" -d out/classes app/java/MainActivity.java
+          javac -source 8 -target 8 -classpath "$JAR" -d out/classes app/java/*.java
           "$BT/d8" --min-api 24 --lib "$JAR" --output out $(find out/classes -name '*.class')
           (cd out && zip -q base.apk classes.dex)
           "$BT/zipalign" -f 4 out/base.apk out/aligned.apk
