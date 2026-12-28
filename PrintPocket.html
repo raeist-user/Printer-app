@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Print Pocket</title>
+<meta name="claude:search" content="Print Pocket, a dark-themed mobile printing app. Pick photos or PDF documents, preview pages, change layout settings and print through Android. In a browser, printing is simulated.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#f5f6f7;--panel:#fff;--ink:#171a1d;--mute:#626b73;--line:#dde1e5;--acc:#1f4fd1;--on:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#eceef0;--mute:#9aa3ab;--line:#2e3338;--acc:#8aabff;--on:#0c1020}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#eceef0;--mute:#9aa3ab;--line:#2e3338;--acc:#8aabff;--on:#0c1020}
+*{box-sizing:inherit}html,body{height:100%;margin:0;background:var(--bg)}
+body{color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+#app{max-width:420px;height:100%;margin:auto;background:var(--bg);display:flex;flex-direction:column;position:relative}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:6px 10px}
+.row{display:flex;align-items:center;gap:4px}h1{font-size:1.05rem;font-weight:600;margin:0;flex:1;padding:10px 6px}
+button,select,input{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer}
+button{padding:10px;border-radius:6px;text-align:left}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+:focus-visible{outline:2px solid var(--acc)}
+.solid{background:var(--acc);color:var(--on);font-weight:600;padding:9px 20px}
+main{flex:1;overflow:auto;padding:14px}p{color:var(--mute)}
+.big{display:flex;align-items:center;gap:14px;width:100%;padding:16px 14px;background:var(--panel);border:1px solid var(--line);margin-bottom:8px;font-weight:500}
+.big span{color:var(--acc)}
+.tabs button{flex:1;text-align:center;color:var(--mute);border-radius:0}.tabs [aria-current=true]{color:var(--acc);box-shadow:inset 0 -2px var(--acc)}
+.sheet{background:#fff;color:#111;border:1px solid var(--line);padding:8px;margin:0 auto 14px;display:grid;gap:6px;aspect-ratio:var(--a);align-content:center;width:85%}
+.sheet img{width:100%;height:100%;min-height:0}
+.sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.veil{position:absolute;inset:0;background:#0008;display:flex;align-items:flex-end}
+.box{background:var(--panel);border-radius:14px 14px 0 0;padding:12px 16px 20px;width:100%;max-height:85%;overflow:auto}
+label{display:block;padding:8px 0;border-bottom:1px solid var(--line);color:var(--mute);font-size:.85rem}
+select,.box input,main input[type=url]{display:block;width:100%;background:var(--panel);color:var(--ink);padding:4px 0;font-size:1rem;cursor:auto}
+.box .solid{width:100%;text-align:center;margin-top:14px}
+.center{text-align:center;padding:60px 16px}
+li{margin:6px 0;color:var(--mute)}li.on{color:var(--ink);font-weight:600}
+#app{overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+header{border:0;box-shadow:0 1px 3px #0003;min-height:56px}h1{font-size:1.2rem}
+button{cursor:default;transition:background .15s,transform .1s}button:active{background:#8883;transform:scale(.98)}
+main{padding:0}main>p,main>label{margin:12px 16px}main>.solid{margin:0 16px}
+.big{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;min-height:68px}
+.big span{width:42px;height:42px;border-radius:12px;background:var(--bg);display:grid;place-items:center}
+main .sheet{margin-top:14px}
+.dock{background:var(--panel);border-top:1px solid var(--line);padding:10px 16px}.dock .solid{width:100%;text-align:center;padding:14px;border-radius:12px}
+nav{display:flex;background:var(--panel);border-top:1px solid var(--line)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.75rem;color:var(--mute);padding:8px}nav [aria-current=true]{color:var(--acc);font-weight:600}
+.enter{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateX(16px)}}
+@media(prefers-reduced-motion:reduce){.enter{animation:none}}
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px 12px;scroll-padding:16px}
+.card{flex:0 0 78%;scroll-snap-align:start}.strip .sheet{width:100%;margin:0}
+.off .sheet{opacity:.35}
+.tick{display:flex;gap:10px;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);padding:12px;color:var(--ink);font-size:.95rem}
+.tick input,.all input{width:22px;height:22px;accent-color:var(--acc);vertical-align:middle}
+.all{justify-content:space-between;padding:0 16px}.all label{border:0}
+.solid:disabled{opacity:.4}
+:root,:root[data-theme],:root:not([data-theme="light"]){color-scheme:dark;--bg:#1c1b1f;--panel:#27262b;--ink:#f2f1f5;--mute:#a9a7b0;--line:#38363d;--acc:#9fa8ff;--on:#14163a}
+html,body{background:#1c1b1f}body{font:14px/1.4 Roboto,system-ui,sans-serif}
+header{background:#343a8c;color:#fff;box-shadow:none;min-height:0;padding:2px 6px}header .solid{background:#ffffff24;color:#fff;border-radius:4px;padding:6px 16px;text-transform:uppercase;font-size:.85rem}
+header button{padding:8px}header b{font-weight:500}header .tabs [aria-current=true]{color:#fff;box-shadow:inset 0 -2px #fff}header .tabs button{color:#fff9}
+h1{font-size:1.1rem;font-weight:500;padding:8px}svg{width:20px;height:20px}
+.big{border:0;background:transparent;min-height:56px;padding:10px 16px;font-weight:400;font-size:1rem}.big span{background:transparent;width:32px;height:32px}.big svg{width:28px;height:28px}
+button:active{transform:none}
+main>p,main>label{margin:8px 12px}.strip{padding:0 12px 8px;gap:8px}.card{flex-basis:62%}
+.tick{border:0;background:transparent;padding:6px;font-size:.8rem;justify-content:flex-start}.tick input,.all input{width:18px;height:18px}.all{padding:0 12px}.all label{padding:4px 0}
+.sheet{border-radius:0;padding:5px}
+.box{border-radius:4px;max-width:320px;margin:auto}.veil{align-items:center;padding:24px}
+:root,:root[data-theme],:root:not([data-theme="light"]){--bg:#1e1e1e;--panel:#424242;--ink:#fff;--mute:#c4c4c4;--line:#555;--acc:#64a8f0;--on:#fff}
+html,body{background:#1e1e1e}
+header{background:#0b529c;padding:4px 8px 10px}h1{font-size:1.3rem;padding:10px 8px}svg{width:23px;height:23px}
+header .row+.row button svg{width:36px;height:36px}header b{font-weight:600}
+header .solid{background:#2478cc;border-radius:6px;padding:11px 22px;font-size:.95rem}header .solid svg{width:20px}
+header .tabs button svg{width:28px;height:28px}
+.big{min-height:100px;font-size:1.15rem;gap:20px}.big span{width:72px;height:72px;border-radius:14px;color:#fff}
+.big svg{width:44px;height:44px}[data-a=photo] span{background:#e8871e}[data-a=doc] span{background:#d0453c}[data-a=web] span{background:#3b8ed0;border-radius:50%}
+.meta{margin:8px 12px;color:var(--ink)}.pt{margin:12px 12px 8px;font-weight:700;font-size:1.05rem}
+.card{flex-basis:76%;position:relative}.badge{position:absolute;right:8px;bottom:44px;background:#e2e2e2;color:#111;border-radius:20px;padding:4px 14px}
+.tick{justify-content:center;background:#2a2a2a;font-size:.9rem}
+.box{background:#424242;padding:16px 22px}.box h1{padding:4px 0 8px}
+.box label{border:0;color:#fff;font-size:1.05rem;padding:8px 0}.box select{border:0;color:var(--mute);font-size:.9rem;padding:0;background:#424242}
+.box .solid{background:transparent;color:var(--acc);width:auto;display:block;margin:8px 0 0 auto;text-transform:uppercase}
+svg.art{width:84px;height:84px;fill:initial;stroke:none}
+nav svg{width:24px;height:24px}
+.meta{margin:20px 18px;line-height:1.9}.pt{margin:28px 18px 14px}
+main>label.ratio{margin:24px 18px;border:0;font-size:.9rem}
+.ratio input{display:block;width:100%;padding:10px 0;font-size:1.05rem;color:var(--ink);border-bottom:1px solid var(--mute)}
+.all{padding:0 18px;margin-bottom:14px;justify-content:space-between;min-height:42px;color:var(--mute)}
+.strip{gap:20px;padding:4px 18px 24px;scroll-padding:18px}button.card{padding:0;text-align:center;display:block;border-radius:0}
+.card .badge{bottom:10px}.card.on .sheet{outline:3px solid var(--acc)}
+.check{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;background:#2478cc;color:#fff;font-weight:700;display:grid;place-items:center}
+button.view{display:block;width:100%;padding:0;border-radius:0}
+.card button.badge{left:50%;right:auto;transform:translateX(-50%);bottom:10px;white-space:nowrap;background:#e2e2e2;color:#111;border-radius:20px;padding:10px 20px}
+.card.on button.badge{background:#2478cc;color:#fff;font-weight:700}
+.full{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;z-index:20}
+.full>button{align-self:flex-end;font-size:1.4rem;padding:14px 20px;color:#fff}
+.full img{flex:1;min-height:0;width:100%;object-fit:contain}.full pre{flex:1;overflow:auto;white-space:pre-wrap;margin:0;padding:18px;color:#fff}
+h1{font-size:21px;font-weight:600}header{padding:2px 8px 9px}
+header .row:first-child button[data-a=add] svg,header .row:first-child button[data-a=settings] svg{width:25px;height:25px}
+header .row+.row button svg{width:38px;height:38px}header b{font-size:15px}
+header .solid{width:88px;height:44px;padding:0;text-align:center;font-size:15px}
+main>p.meta{margin:9px;font-size:13.5px;line-height:19px}main .pt{margin:14px 9px 12px;font-size:15px}
+.strip{gap:12px;padding:0 9px 16px;scroll-padding:9px}.card{flex:0 0 58%}
+.card button.badge,.card.on button.badge{display:flex;align-items:center;gap:8px;height:35px;min-width:70px;justify-content:center;padding:0 16px;bottom:5px;font-size:15px;font-weight:400;background:#e2e2e2;color:#111}
+.card.on .sheet{outline:0}
+.badge svg.tickmark{width:25px;height:25px;stroke:#00a2f5;stroke-width:4;stroke-linecap:butt}
+.card.skip .sheet{opacity:.35}
+button.info{display:flex;gap:6px;width:100%;overflow-x:auto;padding:10px 9px;border-radius:0;scrollbar-width:none}
+.info span{flex:none;background:#2a2a2a;border-radius:14px;padding:5px 11px;font-size:12.5px}
+.strip button.addpage{width:100%;margin:0;place-content:center;justify-items:center;text-align:center;color:#666;border:2px dashed #aaa;border-radius:0}
+.addpage b{font-size:48px;font-weight:300;line-height:1}
+.opts{margin:8px 9px 16px;padding:4px 12px 12px;background:#2a2a2a;border-radius:12px}
+.opts .lab{margin:10px 2px 6px;font-size:12.5px;color:#aaa}
+.seg{display:flex;gap:2px;padding:3px;background:#181818;border-radius:10px}
+.seg button{flex:1;text-align:center;border-radius:8px;padding:8px 2px;font-size:13px;color:#c4c4c4;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#2478cc;color:#fff;font-weight:600}
+div.info{display:flex;gap:6px;overflow-x:auto;padding:8px 9px;scrollbar-width:none}
+.info button{flex:none;background:#2a2a2a;border-radius:12px;padding:4px 10px;font-size:12px}
+.box.pick{max-width:260px;padding:10px 14px}.pick h1{font-size:15px}
+.pick button[data-opt]{display:flex;justify-content:space-between;width:100%;padding:9px 6px;font-size:14px;border-radius:6px}
+.pick button[aria-pressed=true]{color:#64a8f0;font-weight:700}.pick button[aria-pressed=true]::after{content:"✓"}
+.box.pick .solid{padding:8px;margin-top:2px;font-size:13px}
+.ptabs{display:flex;gap:28px;margin:12px 9px 10px}
+.ptabs button{padding:4px 0;font-size:15px;color:#aaa;border-radius:0}.ptabs button[aria-pressed=true]{color:#fff;font-weight:700}
+main:has(.opts){display:flex;flex-direction:column}main:has(.opts)>*{flex-shrink:0}
+main .opts{margin:auto 0 0;position:sticky;bottom:0;z-index:5;border-radius:0;background:#262626;border-top:1px solid #3a3a3a;padding:10px 12px;display:grid;gap:8px}
+.optrow{display:flex;align-items:center;gap:10px}.opts .optrow .lab{width:44px;margin:0;font-size:13px;color:#bbb}
+.optrow .seg{flex:1;margin:0;height:40px}.optrow .seg button{padding:0 2px}
+.optrow .seg{background:#1f1f1f}.optrow .seg button{color:#999}
+.optrow .seg button[aria-pressed=true]{background:#3a3f45;color:#dbe7f3;font-weight:500}
+.badge.count{position:absolute;left:50%;right:auto;transform:translateX(-50%);bottom:5px;white-space:nowrap;background:#e2e2e2;color:#111;border-radius:20px;padding:7px 16px;font-size:15px}
+.info button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;padding:4px 2px;min-width:48px}
+.info button span{background:none;padding:0;font-size:11px;color:#bbb;white-space:nowrap}.info button svg{width:24px;height:24px}
+header .row:only-child{padding-top:7px}
+main:has(.opts) .ptabs{margin:4px 9px 8px}
+main:has(.opts)>.strip{flex:1 1 0;min-height:220px;container-type:size;align-items:center;padding:4px 9px 10px}
+main:has(.opts) .strip>.card{flex:0 0 auto;width:min(88cqw,calc(100cqh*(var(--pa))))}
+.strip button.sheet.addpage{background:transparent;color:#bbb;border-color:#666}
+/* balanced scale */
+header{padding:0 6px 2px}h1{font-size:18px}header .row:first-child{min-height:48px}
+header svg,header .row:first-child button[data-a] svg{width:22px;height:22px}
+header .row+.row button svg,header .tabs button svg{width:26px;height:26px}
+header .tabs button{padding:6px}header .solid{height:38px;width:80px}
+.big{min-height:64px;font-size:1rem;gap:14px;padding:8px 14px}.big span{width:44px;height:44px;border-radius:10px}
+.big svg,.big svg.art{width:28px;height:28px}.big [viewBox="0 0 72 72"]{width:52px;height:52px}
+nav button{padding:6px;font-size:12px}nav svg{width:22px;height:22px}
+main:has(.opts) .strip>.card{width:min(76cqw,calc(100cqh*(var(--pa))))}
+.big:has(>svg.art){min-height:100px;font-size:1.15rem;gap:20px;padding:10px 16px}.big>svg.art,.big>svg.art[viewBox="0 0 72 72"]{width:84px;height:84px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="file" multiple hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I={printer:"M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z",photo:"M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",doc:"M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",web:"M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",back:"M19 12H5M11 6l-6 6 6 6",plus:"M12 5v14M5 12h14",gear:"M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",info:"M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7h.01",refresh:"M20 11a8 8 0 10-2 6M20 5v6h-6",wifi:"M3 9a13 13 0 0118 0M6 13a9 9 0 0112 0M9.5 16.5a4 4 0 015 0M12 20h.01",bt:"M7 7l10 10-5 4V3l5 4L7 17",usb:"M12 3v17M9 6l3-3 3 3M12 16l-5-3V9M12 13l5-3V7M12 20h.01"};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const ART={
+photo:`<rect x="20" y="8" width="44" height="42" rx="4" fill="#7fc4ff" transform="rotate(9 42 29)"/><rect x="8" y="18" width="52" height="46" rx="4" fill="#fff" transform="rotate(-6 34 41)"/><g transform="rotate(-6 34 41)"><rect x="12" y="22" width="44" height="32" fill="#ffb347"/><circle cx="43" cy="32" r="6" fill="#fff3b0"/><path d="M12 54l13-19 10 13 7-7 14 13z" fill="#2f7d5b"/></g>`,
+doc:`<path d="M6 16h20l5 6h35v40H6z" fill="#c98a1b"/><rect x="14" y="8" width="30" height="40" rx="2" fill="#fff" transform="rotate(-7 29 28)"/><rect x="32" y="10" width="28" height="38" rx="2" fill="#e9eef5" transform="rotate(8 46 29)"/><path d="M4 30h64l-5 34H9z" fill="#f4b73f"/><rect x="21" y="40" width="30" height="14" rx="3" fill="#d0453c"/><text x="36" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">PDF</text>`,
+web:`<rect x="4" y="10" width="64" height="52" rx="6" fill="#e9eef5"/><path d="M4 22v-6a6 6 0 016-6h52a6 6 0 016 6v6z" fill="#3b6fb6"/><circle cx="12" cy="16" r="2" fill="#fff"/><circle cx="19" cy="16" r="2" fill="#fff"/><circle cx="36" cy="42" r="15" fill="#3fa7e0"/><path d="M21 42h30M36 27c10 9 10 21 0 30M36 27c-10 9-10 21 0 30" fill="none" stroke="#fff" stroke-width="2"/>`};
+const PR={wifi:[ic("wifi"),"Wi-Fi","Office LaserJet"],bt:[ic("bt"),"Bluetooth","TP-58 Thermal"],usb:[ic("usb"),"USB",""]};
+const SET={copies:["Copies",["1","2","3","5"]],per:["Multi-page printing",["1","2","4"]],edge:["Flip on (for both sides)",["Long edge","Short edge"]],fit:["Size and layout",["Fit whole page","Crop to fit"]],paper:["Paper",["A4","Letter","58 mm roll"]],quality:["Print quality",["Normal","Draft","High"]]};
+const STEPS=["Render pages","Convert to printer language","Send to printer","Print"];
+const NATIVE=!!window.AndroidPrint;
+let view="home",back="home",conn="wifi",printer="",pages=[],o={range:""},dlg="",note="",step=0,append=false,jobs=[],last="";
+for(const k in SET)o[k]=SET[k][1][0];
+o.range="All pages";o.side="One side only";
+const seg=(title,k,list)=>`<div class="optrow"><div class="lab">${title}</div><div class="seg" role="group" aria-label="${title}">${list.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${k==="range"&&pages.some(p=>p.on)?v==="Selected":o[k]===v}">${t}</button>`).join("")}</div></div>`;
+;const parity=i=>o.range==="All pages"||(i%2===0)===(o.range==="Odd pages only");
+const chosen=()=>{const any=pages.some(p=>p.on);return pages.filter((p,i)=>any?p.on:parity(i))};
+let resume=null;
+let full=0;
+const art=p=>p.src?`<img src="${p.src}" alt="Page" style="object-fit:${o.fit==="Crop to fit"?"cover":"contain"}">`:`<pre>${esc(p.text)}</pre>`;
+const paper=()=>({A4:"210/297",Letter:"8.5/11","58 mm roll":"58/100"})[o.paper];
+function picker(){const k=pages.filter(p=>p.on).length;return `<div class="strip" id="strip">${pages.map((p,i)=>`<div class="card ${p.on?"on":""} ${parity(i)?"":"skip"}"><button class="view" data-full="${i}" aria-label="View page ${i+1} full screen"><div class="sheet" style="--a:${paper()}">${art(p)}</div></button><button class="badge" data-i="${i}" aria-pressed="${!!p.on}" aria-label="Select page ${i+1}">${p.on?`<svg class="tickmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l6 6L21 6"/></svg>`:""}${i+1} / ${pages.length}</button></div>`).join("")}<div class="card"><button class="sheet addpage" style="--a:${paper()}" data-a="add" aria-label="Add more pages"><b>+</b>Add page</button></div></div>`}
+let tab2="pages";
+function sheets(){
+const list=chosen(),n=+o.per,out=[];for(let i=0;i<list.length;i+=n)out.push(list.slice(i,i+n));
+if(!out.length)return `<p class="center">No pages to print. Change “Pages to print” below.</p>`;
+return `<div class="strip">${out.map((g,i)=>`<div class="card"><div class="sheet" style="--a:${paper()};grid-template-columns:repeat(${n===4?2:1},1fr);grid-template-rows:repeat(${n===1?1:2},minmax(0,1fr))">${g.map(art).join("")}</div><span class="badge count">${i+1} / ${out.length}</span></div>`).join("")}</div>`}
+function chip(k){
+const v=o[k],sheet="M6 3h8l4 4v14H6zM14 3v4h4",drop="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z",box="M5 3h14v18H5z";
+const d=k==="paper"?(v==="58 mm roll"?"M6 3h12v18l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500zM9 8h6M9 12h6":sheet)
+:k==="quality"?drop+(v==="High"?"M9 11h6M7 14h10M8 17h8":v==="Normal"?"M7 15h10M9 18h6":"")
+:k==="fit"?(v==="Crop to fit"?"M7 2v15h15M2 7h15v15":"M4 4h16v16H4zM8 11V8h3M16 13v3h-3M8 8l8 8")
+:k==="per"?box+(v==="1"?"":v==="2"?"M5 12h14":"M5 12h14M12 3v18")
+:k==="copies"?"M9 8h11v13H9zM5 16V3h11":box;
+const edge=k==="edge"?`<path style="stroke:#64a8f0;stroke-width:4" d="${v==="Long edge"?"M5 3v18":"M5 3h14"}"/>`:"";
+const t={paper:v.replace(" roll",""),quality:v,fit:v==="Crop to fit"?"Crop":"Fit",per:v+"-up",copies:"×"+v,edge:v.replace(" edge","")}[k];
+return `<button data-a="settings" data-s="${k}" aria-label="${SET[k][0]}: ${v}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/>${edge}</svg><span>${t}</span></button>`}
+const bartop=(t,extra="")=>`<div class="row">${view==="home"?"":`<button data-a="back" aria-label="Back">${ic("back")}</button>`}<h1>${t}</h1>${extra}</div>`;
+const bar=(print)=>`<div class="row"><button ${NATIVE?"":'data-a="printers"'} style="flex:1">${ic("printer")} <b>${NATIVE?"Android printing":printer||"Not selected"}</b></button>${print?`<button class="solid" data-a="print" ${chosen().length?"":"disabled"}>Print</button>`:""}</div>`;
+function render(){
+let h="";
+if(view==="home")h=`<header>${bartop("Print Pocket",`<button data-a="info" aria-label="About">${ic("info")}</button>`)}${bar()}</header><main>${[["photo",ic("photo"),"Photos and images"],["doc",ic("doc"),"Documents"],["web",ic("web"),"Web pages"]].filter(x=>!NATIVE||x[0]!=="web").map(x=>`<button class="big" data-a="${x[0]}"><svg class="art" viewBox="0 0 72 72" aria-hidden="true">${ART[x[0]]}</svg>${x[2]}</button>`).join("")}${pages.length?`<button class="solid" data-a="resume" style="display:block;margin:16px auto;text-align:center">Back to your uploads (${pages.length})</button>`:""}<p>${note}</p></main>`;
+if(view==="preview")h=`<header>${bar(true).replace('<div class="row">',`<div class="row"><button data-a="back" aria-label="Back">${ic("back")}</button>`)}</header><main style="--pa:${paper()}"><div class="info">${["paper",...(NATIVE?[]:["quality"]),"fit","per","copies",...(o.side==="One side only"?[]:["edge"])].map(chip).join("")}</div><div class="ptabs">${[["pages","Pages"],["out","Printouts"]].map(([k,t])=>`<button data-view="${k}" aria-pressed="${tab2===k}">${t}</button>`).join("")}</div>${note?`<p>${note}</p>`:""}${tab2==="pages"?picker():sheets()}<div class="opts">${seg("Pages","range",[["All pages","All"],...(pages.some(p=>p.on)?[["Selected","Selected"]]:[]),["Odd pages only","Odd"],["Even pages only","Even"]])}${seg("Sides","side",[["One side only","One"],["Both sides","Both"],...(NATIVE?[]:[["Both sides, manual flip","Manual"]])])}</div></main>`;
+if(view==="printers")h=`<header>${bartop(PR[conn][1]+" printers",`<button data-a="refresh" aria-label="Search again">${ic("refresh")}</button>`)}<div class="row tabs">${Object.entries(PR).map(([k,p])=>`<button data-conn="${k}" aria-label="${p[1]}" aria-current="${k===conn}">${p[0]}</button>`).join("")}</div></header><main>${PR[conn][2]?`<button class="big" data-pick="${PR[conn][2]}"><span>${ic("printer")}</span>${PR[conn][2]}</button>`:`<p class="center"><b>No printers found</b><br>Check that the printer is on and connected with a USB OTG cable, and that your phone supports USB host mode.</p>`}</main>`;
+if(view==="history")h=`<header>${bartop("History")}</header><main>${jobs.map(j=>`<div class="big"><span>${ic("doc")}</span>${esc(j)}</div>`).join("")||`<p class="center">No print jobs yet</p>`}</main>`;
+if(view==="web")h=`<header>${bartop("Web pages")}</header><main><label>Web address<input type="url" id="url" placeholder="https://example.com"></label><button class="solid" data-a="go">Preview page</button><p>This shows a placeholder, not the live page.</p></main>`;
+if(view!=="preview"&&view!=="web")h+=`<nav aria-label="Main">${[["home","photo","Print"],["printers","printer","Printers"],["history","doc","History"]].filter(t=>!NATIVE||t[0]!=="printers").map(t=>`<button data-tab="${t[0]}" aria-current="${view===t[0]}">${ic(t[1])}${t[2]}</button>`).join("")}</nav>`;
+if(SET[dlg])h+=`<div class="veil"><div class="box pick" role="dialog" aria-label="${SET[dlg][0]}"><h1>${SET[dlg][0]}</h1>${SET[dlg][1].map(v=>`<button data-opt="${v}" aria-pressed="${o[dlg]===v}">${v}</button>`).join("")}<button class="solid" data-a="close">Cancel</button></div></div>`;
+if(dlg==="full"){const p=pages[full];h+=`<div class="full" role="dialog" aria-label="Page ${full+1}"><button data-a="close" aria-label="Close">✕</button>${p.src?`<img src="${p.src}" alt="Page ${full+1}">`:`<pre>${esc(p.text)}</pre>`}</div>`}
+if(dlg==="flip")h+=`<div class="veil"><div class="box" role="alertdialog" aria-label="Flip the paper"><h1>Flip the paper</h1><p>Front sides are done. Put the stack back in the tray, blank side ready to print.</p><button class="solid" data-a="flipped">Print back sides</button><button class="solid" data-a="cancel">Cancel</button></div></div>`;
+if(dlg==="job")h+=`<div class="veil"><div class="box" role="status"><h1>${step<4?"Printing…":"Printed (simulated)"}</h1><ol>${STEPS.map((s,i)=>`<li class="${i===step?"on":""}">${s}${i<step?" ✓":""}</li>`).join("")}</ol>${step<4?"":`<button class="solid" data-a="close">Done</button>`}</div></div>`;
+const x=$("app").querySelector&&$("app").querySelector("#strip"),sx=x?x.scrollLeft:0;$("app").innerHTML=h;const y=sx&&$("app").querySelector("#strip");if(y)y.scrollLeft=sx;if(view!==last){const m=$("app").querySelector&&$("app").querySelector("main");if(m)m.classList.add("enter");last=view}}
+const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+async function load(files){
+const out=append?[...pages]:[];note="Loading…";render();
+try{for(const f of files){
+if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){
+const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+for(let n=1;n<=Math.min(d.numPages,20);n++){const p=await d.getPage(n),v=p.getViewport({scale:1240/p.getViewport({scale:1}).width}),c=document.createElement("canvas");c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise;out.push({src:c.toDataURL("image/jpeg",.8)})}
+note=d.numPages>20?"Only the first 20 PDF pages are loaded.":""
+}else if(f.type.startsWith("image/")){out.push({src:await read(f)});note=""}
+else if(/\.txt$/i.test(f.name)){out.push({text:(await f.text()).slice(0,2000)});note=""}
+else{out.push({text:f.name+"\n\nOffice files are not supported. Save it as a PDF first."});note=""}
+}pages=out;tab2="pages";view="preview";back="home"}catch(e){note="Couldn’t open that file. Try a JPG, PNG or unlocked PDF."}
+render()}
+function pick(accept,add){append=add;const f=$("file");f.accept=accept;f.value="";f.click()}
+async function print(){
+if(NATIVE)return nativePrint();
+if(!printer){back="preview";view="printers";return render()}
+if(!chosen().length)return;
+const duplex=o.side!=="One side only";note="";
+if(duplex&&printer===PR.bt[2]){note="Thermal printers print on one side only. Choose “One” next to Sides.";return render()}
+const pass=async()=>{dlg="job";for(step=0;step<4;step++){render();await new Promise(r=>setTimeout(r,800))}};
+await pass();
+if(o.side==="Both sides, manual flip"&&Math.ceil(chosen().length/+o.per)>1){dlg="flip";render();const go=await new Promise(r=>resume=r);if(!go){dlg="";return render()}await pass()}
+jobs.unshift(chosen().length+" page(s), copies: "+o.copies+", "+o.side.toLowerCase()+", "+printer);render()}
+function nativePrint(){
+const list=chosen(),n=+o.per,g=[];if(!list.length)return;
+for(let i=0;i<list.length;i+=n)g.push(list.slice(i,i+n));
+const ratio={A4:"210/296",Letter:"8.5/11.05","58 mm roll":"58/99.5"}[o.paper],duplex=o.side==="One side only"?"none":o.edge==="Short edge"?"short":"long";
+let doc=g.map(x=>`<div class="p" style="grid-template-columns:repeat(${n===4?2:1},1fr);grid-template-rows:repeat(${n===1?1:2},minmax(0,1fr))">${x.map(art).join("")}</div>`).join("");
+if(duplex!=="none"&&g.length%2&&+o.copies>1)doc+='<div class="p"></div>';
+const css=`@page{margin:0}body{margin:0;background:#fff;color:#000}.p{display:grid;gap:8px;padding:12px;box-sizing:border-box;width:100%;aspect-ratio:${ratio};overflow:hidden;break-after:page}.p:last-child{break-after:auto}img{width:100%;height:100%;min-height:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;min-height:0;overflow:hidden}`;
+AndroidPrint.print(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${css}</style>`+doc.repeat(+o.copies),o.paper,duplex);
+jobs.unshift(list.length+" page(s), copies: "+o.copies+", sent to Android print");render()}
+$("file").onchange=e=>e.target.files.length&&load([...e.target.files]);
+document.addEventListener("change",e=>{const t=e.target;const k=t.dataset.o;if(k){o[k]=e.target.value;render()}});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+if(b.dataset.v==="Selected"){}
+else if(b.dataset.view)tab2=b.dataset.view;
+else if(b.dataset.k){o[b.dataset.k]=b.dataset.v;note="";if(b.dataset.k==="range")pages.forEach(p=>p.on=false)}
+else if(b.dataset.full){full=+b.dataset.full;dlg="full"}
+else if(b.dataset.i){const p=pages[b.dataset.i];p.on=!p.on;o.range="All pages"}
+else if(a==="clear")pages.forEach(p=>p.on=false);
+else if(b.dataset.tab){view=b.dataset.tab;back="home";note=""}
+else if(b.dataset.conn)conn=b.dataset.conn;
+else if(b.dataset.pick){printer=b.dataset.pick;view=pages.length?"preview":back;if(printer===PR.bt[2])o.paper="58 mm roll"}
+else if(a==="photo")return pick("image/*",false);
+else if(a==="doc")return pick(NATIVE?".pdf,.txt":".pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx",false);
+else if(a==="add")return pick("image/*,.pdf,.txt",true);
+else if(a==="print")return print();
+else if(a==="printers"){back=view;view="printers"}
+else if(a==="resume"){view="preview";note=""}
+else if(a==="web"){view="web";back="home"}
+else if(a==="go"){const u=$("url").value.trim();if(!u)return $("url").focus();pages=[{text:u+"\n\nWeb page preview"}];view="preview"}
+else if(a==="back"){view=view==="printers"?back:"home";note=""}
+else if(a==="settings")dlg=b.dataset.s;
+else if(b.dataset.opt){o[dlg]=b.dataset.opt;dlg=""}
+else if(a==="close")dlg="";
+else if(a==="flipped")return resume(true);
+else if(a==="cancel")return resume(false);
+else if(a==="info")note=NATIVE?"Printing uses the Android print screen.":"In a browser, printing is simulated.";
+render()});
+render();
+</script>
+</body>
+</html>
