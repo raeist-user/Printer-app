@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      HTML_FILE: Mobile_printer_app_prototype.html
+      HTML_FILE: PrintPocket.html
     steps:
       - uses: actions/checkout@v7
 
@@ -202,6 +202,15 @@ jobs:
 
       - name: Bundle the screens and PDF reader
         run: |
+          if [ ! -f "$HTML_FILE" ]; then
+            HTML_FILE=$(find . -name '*.html' -not -path './app/*' -print -quit)
+          fi
+          if [ -z "$HTML_FILE" ]; then
+            echo "::error::No .html file in the repository. Upload the app's HTML file."
+            ls -R .
+            exit 1
+          fi
+          echo "Using $HTML_FILE"
           cp "$HTML_FILE" app/assets/index.html
           for f in pdf.min.js pdf.worker.min.js; do
             curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/$f" -o "app/assets/$f"
